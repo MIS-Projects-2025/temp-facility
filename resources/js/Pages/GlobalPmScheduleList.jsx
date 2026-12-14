@@ -3,9 +3,9 @@ import ChangeReviewModal from "@/Components/ChangeReviewModal";
 import DeleteModal from "@/Components/DeleteModal";
 import MultiSelectSearchableDropdown from "@/Components/MultiSelectSearchableDropdown";
 import Pagination from "@/Components/Pagination";
-import { createClickableCell } from "@/Components/tanStackTable/ClickableCell";
-import ReadOnlyColumns from "@/Components/tanStackTable/ReadOnlyColumn";
-import TanstackTable from "@/Components/tanStackTable/TanstackTable";
+import { createClickableCell } from "@/Components/dataGrid/ClickableCell";
+import ReadOnlyColumns from "@/Components/dataGrid/ReadOnlyColumn";
+import DataGrid from "@/Components/dataGrid/DataGrid";
 import { useEditableTable } from "@/Hooks/useEditableTable";
 import { useFetch } from "@/Hooks/useFetch";
 import { useMutation } from "@/Hooks/useMutation";
@@ -336,7 +336,7 @@ const GlobalPmScheduleList = () => {
 					end={serverGlobalPmSchedules?.to}
 				/>
 
-				<TanstackTable table={table} />
+				<DataGrid table={table} />
 
 				<ChangeReviewModal
 					modalID={saveChangeIDModal}

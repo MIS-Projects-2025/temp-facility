@@ -2,11 +2,11 @@ import BulkErrors from "@/Components/BulkErrors";
 import ChangeReviewModal from "@/Components/ChangeReviewModal";
 import DeleteModal from "@/Components/DeleteModal";
 import MultiSelectSearchableDropdown from "@/Components/MultiSelectSearchableDropdown";
-import ArrayCell from "@/Components/tanStackTable/ArrayCell";
-import { createClickableCell } from "@/Components/tanStackTable/ClickableCell";
-import DropdownCell from "@/Components/tanStackTable/DropDownCell";
-import ReadOnlyColumns from "@/Components/tanStackTable/ReadOnlyColumn";
-import TanstackTable from "@/Components/tanStackTable/TanstackTable";
+import ArrayCell from "@/Components/dataGrid/ArrayCell";
+import { createClickableCell } from "@/Components/dataGrid/ClickableCell";
+import DropdownCell from "@/Components/dataGrid/DropDownCell";
+import ReadOnlyColumns from "@/Components/dataGrid/ReadOnlyColumn";
+import DataGrid from "@/Components/dataGrid/DataGrid";
 import { useEditableTable } from "@/Hooks/useEditableTable";
 import { useFetch } from "@/Hooks/useFetch";
 import { useMutation } from "@/Hooks/useMutation";
@@ -393,7 +393,7 @@ const ChecklistItemList = () => {
 					{<BulkErrors errors={mutateErrorData?.data || []} />}
 				</div>
 
-				<TanstackTable table={table} />
+				<DataGrid table={table} />
 
 				<ChangeReviewModal
 					modalID={saveChangeIDModal}

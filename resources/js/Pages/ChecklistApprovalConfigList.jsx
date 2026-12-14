@@ -2,9 +2,9 @@ import BulkErrors from "@/Components/BulkErrors";
 import ChangeReviewModal from "@/Components/ChangeReviewModal";
 import DeleteModal from "@/Components/DeleteModal";
 import Pagination from "@/Components/Pagination";
-import DropdownCell from "@/Components/tanStackTable/DropDownCell";
-import ReadOnlyColumns from "@/Components/tanStackTable/ReadOnlyColumn";
-import TanstackTable from "@/Components/tanStackTable/TanstackTable";
+import DropdownCell from "@/Components/dataGrid/DropDownCell";
+import ReadOnlyColumns from "@/Components/dataGrid/ReadOnlyColumn";
+import DataGrid from "@/Components/dataGrid/DataGrid";
 import { useEditableTable } from "@/Hooks/useEditableTable";
 import { useMutation } from "@/Hooks/useMutation";
 import { router, usePage } from "@inertiajs/react";
@@ -213,7 +213,7 @@ function ChecklistApprovalConfigList() {
 				end={serverConfigs?.to}
 			/>
 
-			<TanstackTable table={table} />
+			<DataGrid table={table} />
 
 			<ChangeReviewModal
 				modalID={saveChangeIDModal}

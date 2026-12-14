@@ -3,9 +3,9 @@ import ChangeReviewModal from "@/Components/ChangeReviewModal";
 import DeleteModal from "@/Components/DeleteModal";
 import MultiSelectSearchableDropdown from "@/Components/MultiSelectSearchableDropdown";
 import Pagination from "@/Components/Pagination";
-import CheckBoxColumn from "@/Components/tanStackTable/CheckBoxColumn";
-import ReadOnlyColumns from "@/Components/tanStackTable/ReadOnlyColumn";
-import TanstackTable from "@/Components/tanStackTable/TanstackTable";
+import CheckBoxColumn from "@/Components/dataGrid/CheckBoxColumn";
+import ReadOnlyColumns from "@/Components/dataGrid/ReadOnlyColumn";
+import DataGrid from "@/Components/dataGrid/DataGrid";
 import { useEditableTable } from "@/Hooks/useEditableTable";
 import { useFetch } from "@/Hooks/useFetch";
 import { useMutation } from "@/Hooks/useMutation";
@@ -256,7 +256,7 @@ const ChecklistList = () => {
 					end={serverChecklists?.to}
 				/>
 
-				<TanstackTable table={table} />
+				<DataGrid table={table} />
 
 				<ChangeReviewModal
 					modalID={saveChangeIDModal}

@@ -2,8 +2,8 @@ import BulkErrors from "@/Components/BulkErrors";
 import ChangeReviewModal from "@/Components/ChangeReviewModal";
 import DeleteModal from "@/Components/DeleteModal";
 import Pagination from "@/Components/Pagination";
-import ReadOnlyColumns from "@/Components/tanStackTable/ReadOnlyColumn";
-import TanstackTable from "@/Components/tanStackTable/TanstackTable";
+import ReadOnlyColumns from "@/Components/dataGrid/ReadOnlyColumn";
+import DataGrid from "@/Components/dataGrid/DataGrid";
 import { useEditableTable } from "@/Hooks/useEditableTable";
 import { useMutation } from "@/Hooks/useMutation";
 import { router, usePage } from "@inertiajs/react";
@@ -223,7 +223,7 @@ const GlobalPmList = () => {
 					end={serverGlobalPms?.to}
 				/>
 
-				<TanstackTable table={table} />
+				<DataGrid table={table} />
 
 				<DeleteModal
 					ref={deleteModalRef}

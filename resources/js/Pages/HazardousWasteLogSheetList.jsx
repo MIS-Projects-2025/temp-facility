@@ -3,8 +3,8 @@ import ChangeReviewModal from "@/Components/ChangeReviewModal";
 import MaxItemDropdown from "@/Components/MaxItemDropdown";
 import Modal from "@/Components/Modal";
 import Pagination from "@/Components/Pagination";
-import ReadOnlyColumns from "@/Components/tanStackTable/ReadOnlyColumn";
-import TanstackTable from "@/Components/tanStackTable/TanstackTable";
+import ReadOnlyColumns from "@/Components/dataGrid/ReadOnlyColumn";
+import DataGrid from "@/Components/dataGrid/DataGrid";
 import { useEditableTable } from "@/Hooks/useEditableTable";
 import { useMutation } from "@/Hooks/useMutation";
 import { useToast } from "@/Hooks/useToast";
@@ -285,7 +285,7 @@ const HazardousWasteLogSheet = () => {
 					end={serverHazardousWaste?.to}
 				/>
 
-				<TanstackTable table={table} />
+				<DataGrid table={table} />
 
 				<ChangeReviewModal
 					modalID={saveChangeIDModal}

@@ -3,10 +3,10 @@ import ChangeReviewModal from "@/Components/ChangeReviewModal";
 import DeleteModal from "@/Components/DeleteModal";
 import MultiSelectSearchableDropdown from "@/Components/MultiSelectSearchableDropdown";
 import Pagination from "@/Components/Pagination";
-import CheckBoxColumn from "@/Components/tanStackTable/CheckBoxColumn";
-import { createClickableCell } from "@/Components/tanStackTable/ClickableCell";
-import ReadOnlyColumns from "@/Components/tanStackTable/ReadOnlyColumn";
-import TanstackTable from "@/Components/tanStackTable/TanstackTable";
+import CheckBoxColumn from "@/Components/dataGrid/CheckBoxColumn";
+import { createClickableCell } from "@/Components/dataGrid/ClickableCell";
+import ReadOnlyColumns from "@/Components/dataGrid/ReadOnlyColumn";
+import DataGrid from "@/Components/dataGrid/DataGrid";
 import { useEditableTable } from "@/Hooks/useEditableTable";
 import { useFetch } from "@/Hooks/useFetch";
 import { useMutation } from "@/Hooks/useMutation";
@@ -375,7 +375,7 @@ const ChecklistAssetList = () => {
 					singleSelect
 				/>
 
-				<TanstackTable table={table} />
+				<DataGrid table={table} bottomOffset={96} />
 
 				<div className="px-2 w-full">
 					{<BulkErrors errors={mutateErrorData?.data || []} />}

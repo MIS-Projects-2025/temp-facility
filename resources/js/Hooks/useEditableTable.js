@@ -1,184 +1,107 @@
-import CheckBoxColumn from "@/Components/tanStackTable/CheckBoxColumn";
-import DefaultEditableColumn from "@/Components/tanStackTable/DefaultEditableColumn";
-import updateNested from "@/Utils/updateNested";
-import { getCoreRowModel, useReactTable } from "@tanstack/react-table";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
+import getObjectChanges from "@/Utils/getObjectChanges";
 
-/**
- * useEditableTable - reusable hook for editable React Table
- *
- * @param {Array} initialData - initial table data
- * @param {Array} columns - column definitions
- * @param {Object} options - optional settings
- *        options.defaultColumn - default column definition
- *        options.isMultipleSelection - enable multiple selection
- *        options.createEmptyRow - callback to create an empty row
- *        options.columnVisibility - list of visible columns
- *        options.setColumnVisibility - callback to update column visibility
- * @returns {Object} table instance + state helpers
- */
-export function useEditableTable(initialData = [], columns, options = {}) {
-	const {
-		defaultColumn = DefaultEditableColumn,
-		isMultipleSelection = false,
-		createEmptyRow,
-		columnVisibility,
-		setColumnVisibility,
-	} = options;
+const EMPTY = [];
+let newRowCount = 0;
 
-	const [data, setData] = useState(initialData);
-	const [editedRows, setEditedRows] = useState({});
-	const [originalData, setOriginalData] = useState({});
-	const [changes, setChanges] = useState([]);
-	const wasEmptyRef = useRef(false);
+const fresh = (source) => ({
+	source,
+	rows: source,
+	editedRows: {},
+	rowSelection: {},
+	changes: [],
+});
 
-	useEffect(() => {
-		const rows = initialData;
-		const isEmpty = rows.length === 0;
+// blur handlers commit even when nothing changed, so ignore those
+const isSame = (a, b) =>
+	a === b ||
+	(a == null && b === "") ||
+	(!!a && !!b && typeof a === "object" && JSON.stringify(a) === JSON.stringify(b));
 
-		// callers often pass `something || []` which is a brand new array on every render;
-		// without this guard an empty table would reset itself forever
-		if (isEmpty && wasEmptyRef.current) return;
-		wasEmptyRef.current = isEmpty;
+const resolve = (next, prev) => (typeof next === "function" ? next(prev) : next);
 
-		setData(rows);
+export function useEditableTable(data, columns, options = {}) {
+	const source = data?.length ? data : EMPTY;
+	const [state, setState] = useState(() => fresh(source));
 
-		const map = {};
-		rows.forEach((row) => {
-			map[row.id] = row;
-		});
-		setOriginalData(map);
-		setEditedRows({});
-	}, [initialData]);
+	// new server data (search, paging, reload) discards local edits
+	if (state.source !== source) setState(fresh(source));
 
-	const updateData = useCallback((rowIndex, accessorKey, value) => {
-		setData((prevData) => {
-			const row = prevData[rowIndex];
-			const updatedRow = updateNested(row, accessorKey, value);
+	const setData = useCallback(
+		(next) => setState((s) => ({ ...s, rows: resolve(next, s.rows) })),
+		[],
+	);
+	const setEditedRows = useCallback(
+		(next) => setState((s) => ({ ...s, editedRows: resolve(next, s.editedRows) })),
+		[],
+	);
+	const setRowSelection = useCallback(
+		(next) => setState((s) => ({ ...s, rowSelection: resolve(next, s.rowSelection) })),
+		[],
+	);
 
-			if (JSON.stringify(row) === JSON.stringify(updatedRow)) return prevData;
-
-			const newData = [...prevData];
-			newData[rowIndex] = updatedRow;
-
-			const rowId = row.id;
-			setEditedRows((prev) => ({
-				...prev,
-				[rowId]: updatedRow,
-			}));
-
-			return newData;
+	const updateData = useCallback((rowIndex, key, value) => {
+		setState((s) => {
+			const row = s.rows[rowIndex];
+			if (!row || isSame(row[key], value)) return s;
+			const nextRow = { ...row, [key]: value };
+			const rows = s.rows.slice();
+			rows[rowIndex] = nextRow;
+			return { ...s, rows, editedRows: { ...s.editedRows, [nextRow.id]: nextRow } };
 		});
 	}, []);
 
-	const derivedColumns = useMemo(() => {
-		const visibleColumns = columns.filter((col) => !col.meta?.hidden);
-
-		if (!isMultipleSelection) return visibleColumns;
-
-		return [CheckBoxColumn, ...visibleColumns];
-	}, [columns, isMultipleSelection]);
-
-	const table = useReactTable({
-		data,
-		columns: derivedColumns,
-		defaultColumn,
-		getRowId: (row) => row.id.toString(),
-		getCoreRowModel: getCoreRowModel(),
-		columnResizeDirection: "ltr",
-		columnResizeMode: "onChange",
-		meta: {
-			updateData,
-		},
-		...(columnVisibility &&
-			setColumnVisibility && {
-				state: { columnVisibility },
-				onColumnVisibilityChange: setColumnVisibility,
-			}),
-	});
-
-	// drop stale selection whenever the server data changes (after delete, page change, search)
-	useEffect(() => {
-		if (Object.keys(table.getState().rowSelection).length > 0) {
-			table.resetRowSelection(true);
-		}
-	}, [initialData, table]);
-
-	const handleAddNewRow = useCallback(
-		(overrides = {}) => {
-			const newId = `new-${table.getRowCount() + 1}`;
-
-			const baseRow =
-				typeof createEmptyRow === "function" ? createEmptyRow() : {};
-
-			const newRow = {
-				id: newId,
-				...baseRow,
-				...overrides,
-				isNew: true,
-			};
-
-			setData((prev) => [newRow, ...prev]);
-
-			setEditedRows((prev) => ({
-				[newId]: newRow,
-				...prev,
-			}));
-		},
-		[table, createEmptyRow],
-	);
+	const handleAddNewRow = () => {
+		newRowCount += 1;
+		const row = {
+			id: "new_" + Date.now() + "_" + newRowCount,
+			isNew: true,
+			...(options.createEmptyRow?.() ?? {}),
+		};
+		setState((s) => ({ ...s, rows: [row, ...s.rows] }));
+	};
 
 	const handleResetChanges = () => {
-		if (Object.keys(editedRows).length === 0) {
-			alert("No changes to reset.");
-			return;
-		}
-
-		if (!confirm("Are you sure you want to discard all changes?")) return;
-
-		setEditedRows({});
-		setChanges([]);
-		setData(initialData); // keeps the server's row order
+		const dirty =
+			Object.keys(state.editedRows).length > 0 || state.rows !== state.source;
+		if (dirty && !window.confirm("Discard all changes?")) return;
+		setState(fresh(source));
 	};
 
 	const getChanges = () => {
-		const result = [];
-		const norm = (v) => (v === undefined || v === "" ? null : v);
-
-		for (const rowId in editedRows) {
-			const original = originalData[rowId] || {};
-			const edited = editedRows[rowId];
-
-			for (const field in edited) {
-				const before = original[field];
-				const after = edited[field];
-
-				if (JSON.stringify(norm(before)) !== JSON.stringify(norm(after))) {
-					result.push({
-						rowId,
-						field,
-						before: before ?? null,
-						after,
-					});
-				}
-			}
-		}
-
-		setChanges(result);
-		return result;
+		const original = Object.fromEntries(source.map((row) => [row.id, row]));
+		const changes = getObjectChanges(state.editedRows, original);
+		setState((s) => ({ ...s, changes }));
+		return changes;
 	};
+
+	const multiple = options.isMultipleSelection === true;
+
+	const table = useMemo(
+		() => ({
+			rows: state.rows,
+			columns,
+			multiple,
+			rowSelection: state.rowSelection,
+			setRowSelection,
+			resetRowSelection: () => setRowSelection({}),
+			getState: () => ({ rowSelection: state.rowSelection }),
+			options: { meta: { updateData } },
+		}),
+		[state.rows, state.rowSelection, columns, multiple, setRowSelection, updateData],
+	);
 
 	return {
 		table,
-		data,
+		editedRows: state.editedRows,
+		changes: state.changes,
 		setData,
-		editedRows,
 		setEditedRows,
+		updateData,
 		handleAddNewRow,
 		handleResetChanges,
-		changes,
 		getChanges,
-		checkedRows: Object.keys(table.getState().rowSelection),
-		updateData,
 	};
 }
+
+export default useEditableTable;

@@ -2,8 +2,8 @@ import CancellableActionButton from "@/Components/CancellableActionButton";
 import SmartCalendarContainer from "@/Components/DatePicker";
 import Modal from "@/Components/Modal";
 import Pagination from "@/Components/Pagination";
-import { createClickableCell } from "@/Components/tanStackTable/ClickableCell";
-import TanstackTable from "@/Components/tanStackTable/TanstackTable";
+import { createClickableCell } from "@/Components/dataGrid/ClickableCell";
+import DataGrid from "@/Components/dataGrid/DataGrid";
 import { useEditableTable } from "@/Hooks/useEditableTable";
 import { useMutation } from "@/Hooks/useMutation";
 import formatDateTime from "@/Utils/formatDateTime";
@@ -291,7 +291,7 @@ function RestroomMonitoringInstanceList() {
 				end={serverRestroomMonitoringInstanceInstance?.to}
 			/>
 
-			<TanstackTable table={table} />
+			<DataGrid table={table} />
 
 			<Modal
 				id={reviewResultsModalID}
