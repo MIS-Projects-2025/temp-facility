@@ -32,6 +32,7 @@ use App\Http\Middleware\ApiAuthMiddleware;
 use App\Http\Controllers\ChecklistItemSchedulesController;
 use App\Http\Controllers\CheckItemsResultController;
 use App\Http\Middleware\ApiPermissionMiddleware;
+use App\Http\Controllers\UtilizationController;
 use Inertia\Inertia;
 
 $app_name = env('APP_NAME', '');
@@ -43,6 +44,11 @@ Route::middleware([ApiAuthMiddleware::class])
     ->prefix('api')
     ->name('api.')
     ->group(function () {
+        Route::prefix('utilization')->name('utilization.')->group(function () {
+            Route::post('/readings', [UtilizationController::class, 'saveReading'])->name('readings');
+            Route::patch('/models', [UtilizationController::class, 'updateCapacities'])
+                ->middleware(ApiPermissionMiddleware::class)->name('models');
+        });
 
         Route::prefix('locations')->name('locations.')->group(function () {
             Route::get('/', [LocationController::class, 'index'])
@@ -351,6 +357,7 @@ Route::post("/add-admin", [AdminController::class, 'addAdmin'])->name('addAdmin'
 Route::post("/remove-admin", [AdminController::class, 'removeAdmin'])->name('removeAdmin');
 Route::patch("/change-admin-role", [AdminController::class, 'changeAdminRole'])->name('changeAdminRole');
 
+Route::get('/utilization', [UtilizationController::class, 'index'])->name('utilization');
 Route::get("/", [DashboardController::class, 'index'])->name('dashboard');
 Route::get("/rh-temp", [RhTempStatusController::class, 'index'])->name('rh-temp-dashboard');
 Route::get("/asset-health", [AssetHealthBoardController::class, 'index'])->name('asset-health');

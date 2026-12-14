@@ -55,6 +55,13 @@ export default function NavLinks({ isCollapse }) {
 				isIconOnly={isCollapse}
 			/>
 
+			<SidebarLink
+				href={route("utilization")}
+				label="Weekly Equipment Utilization"
+				icon={<LuLayoutDashboard className="w-full h-full" />}
+				isIconOnly={isCollapse}
+			/>
+
 			{/* deprecated, it has it's own app. The business rules is now stale here. */}
 			{/* <SidebarLink
 				href={route("rh-temp-dashboard")}

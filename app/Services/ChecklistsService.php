@@ -33,6 +33,7 @@ class ChecklistsService
     $assetRows ??= $this->getDueAssetRows();
 
     $checklists = Checklist::select('id', 'name', 'instruction', 'form_control_no')
+      ->where('is_hidden', false)
       ->get()
       ->keyBy(fn($item) => (string) $item->id);
 

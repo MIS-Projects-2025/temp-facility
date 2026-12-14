@@ -60,7 +60,7 @@ function useFillHeight(ref, bottomOffset) {
 		const fit = () => {
 			let top = element.getBoundingClientRect().top;
 			for (let p = element.parentElement; p; p = p.parentElement) top += p.scrollTop;
-			setHeight(Math.max(320, Math.floor(window.innerHeight - top - bottomOffset)));
+			setHeight(Math.max(200, Math.floor(window.innerHeight - top - bottomOffset)));
 		};
 		fit();
 		const observer = new ResizeObserver(fit);
