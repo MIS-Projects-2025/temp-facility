@@ -15,6 +15,7 @@ import React, { useCallback, useRef, useState } from "react";
 import toast from "react-hot-toast";
 import { FaCaretDown, FaPlus, FaSave } from "react-icons/fa";
 import { MdOutlineDelete } from "react-icons/md";
+import ArrangeChecklistItems from "@/Components/ArrangeChecklistItems";
 
 const perPageF3RawPackage = 30;
 const checkItemListModalID = "checklist-item-modal";
@@ -317,6 +318,14 @@ const ChecklistItemList = () => {
 					>
 						Reset
 					</button>
+
+					<ArrangeChecklistItems
+						checklistId={selectedChecklist?.id}
+						items={checklistItems || []}
+						disabled={Object.keys(editedRows).length > 0}
+						disabledReason="Save or reset your pending changes before arranging."
+					/>
+
 					<button
 						type="button"
 						className="btn btn-error btn-ghost btn-square"

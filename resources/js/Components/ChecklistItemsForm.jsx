@@ -259,7 +259,13 @@ export default function ChecklistItemsForm({
 	const { mutate, isLoading, errorMessage } = useMutation();
 
 	const allOverduePeriods = useMemo(
-		() => Object.values(overdueItems || {}).flat(),
+		() =>
+			Object.values(overdueItems || {})
+				.flat()
+				.sort(
+					(a, b) =>
+						(a.sort_order ?? 0) - (b.sort_order ?? 0) || a.item_id - b.item_id,
+				),
 		[overdueItems],
 	);
 

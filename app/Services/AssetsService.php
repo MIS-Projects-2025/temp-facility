@@ -31,6 +31,8 @@ class AssetsService
       ->with(['location'])
 
       ->join('checklist_assets as ca', 'ca.asset_id', '=', 'assets.id')
+      ->join('checklists as cl', 'cl.id', '=', 'ca.checklist_id')
+      ->whereNull('cl.deleted_at')
       ->leftJoin('locations as l', 'l.id', '=', 'assets.location_id') // add this
       ->leftjoin('checklist_items as ci', 'ci.checklist_id', '=', 'ca.checklist_id')
       ->leftjoin('entity_checklist_item_schedules as ecs', 'ecs.checklist_item_id', '=', 'ci.id')

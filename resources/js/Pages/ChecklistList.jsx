@@ -146,10 +146,29 @@ const ChecklistList = () => {
 		handleResetChanges,
 		getChanges,
 		changes,
-	} = useEditableTable(serverChecklists.data || [], columns);
+	} = useEditableTable(serverChecklists.data || [], columns, {
+		isMultipleSelection: true,
+	});
 
 	const refresh = () => {
 		router.reload();
+	};
+
+	const deleteModalRef = useRef(null);
+
+	const handleDelete = async () => {
+		try {
+			await mutate(route("api.checklists.massGenocide"), {
+				method: "DELETE",
+				body: { ids: Object.keys(table.getState().rowSelection) },
+			});
+			refresh();
+			deleteModalRef.current?.close();
+			toast.success("Checklists deleted successfully!");
+		} catch (error) {
+			toast.error(error?.message);
+			console.error(error);
+		}
 	};
 
 	const saveChanges = async () => {
@@ -206,6 +225,15 @@ const ChecklistList = () => {
 						Reset
 					</button>
 
+					<button
+						type="button"
+						className="btn btn-error btn-ghost btn-square"
+						disabled={Object.keys(table.getState().rowSelection).length === 0}
+						onClick={() => deleteModalRef.current?.open()}
+					>
+						<MdOutlineDelete className="w-full h-full" />
+					</button>
+
 					<SearchInput
 						inputClassName="w-100"
 						placeholder="search by checklist name or form control no."
@@ -236,6 +264,16 @@ const ChecklistList = () => {
 					onClose={() => document.getElementById(saveChangeIDModal).close()}
 					onSave={saveChanges}
 					isLoading={isMutateLoading}
+				/>
+
+				<DeleteModal
+					ref={deleteModalRef}
+					id="checklistDeleteModal"
+					message="Delete the selected checklists? They disappear from the perform page, but past submissions are kept."
+					errorMessage={mutateErrorMessage}
+					isLoading={isMutateLoading}
+					onDelete={handleDelete}
+					onClose={() => deleteModalRef.current?.close()}
 				/>
 			</div>
 		</div>

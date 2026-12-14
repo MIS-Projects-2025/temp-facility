@@ -59,5 +59,12 @@ class ChecklistItem extends Model
     static::deleting(function ($checklistItem) {
       $checklistItem->entitySchedule()->delete();
     });
+
+    static::creating(function ($item) {
+      if (empty($item->sort_order)) {
+        // new items go to the end of their checklist
+        $item->sort_order = (int) static::where('checklist_id', $item->checklist_id)->max('sort_order') + 1;
+      }
+    });
   }
 }

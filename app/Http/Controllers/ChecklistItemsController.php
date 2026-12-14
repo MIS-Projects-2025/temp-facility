@@ -48,9 +48,8 @@ class ChecklistItemsController extends Controller
     $checklistID = $request->input('checklist_id');
 
     return ChecklistItem::where('checklist_id', $checklistID)
-      // ->select('criteria')
-      // ->with(['item', 'schedule:id,schedule_name'])
       ->with(['item', 'schedule'])
+      ->orderBy('sort_order')->orderBy('id')
       ->get();
   }
 
@@ -149,6 +148,7 @@ class ChecklistItemsController extends Controller
         'ci.criteria',
         's.schedule_name',
         's.id as schedule_id',
+        'ci.sort_order',
       ])
       ->join('check_items as i', 'ci.item_id', '=', 'i.id')
       ->join('checklist_assets as ca', function ($join) use ($assetId) {
@@ -163,6 +163,7 @@ class ChecklistItemsController extends Controller
       ->leftJoin('checklist_item_results as cir', 'cir.id', '=', 'latest.id')
       ->leftJoin('checklist_instances as cs', 'cs.id', '=', 'cir.checklist_instance_id')
       ->where('ci.checklist_id', $checklistId)
+      ->orderBy('ci.sort_order')->orderBy('ci.id')
       ->get();
 
     $lookback = now('Asia/Manila')->subDays(90);
@@ -194,6 +195,7 @@ class ChecklistItemsController extends Controller
         ->map(fn($p) => (object) [
           'id'             => $item->id,
           'item_id'        => $item->id, // checklist_items.id; the form submits it as checklist_item_id
+          'sort_order'     => $item->sort_order,
           'name'           => $item->name,
           'input_type'     => $item->input_type,
           'allowed_values' => $item->allowed_values,
@@ -252,8 +254,8 @@ class ChecklistItemsController extends Controller
       ->leftJoin('checklist_item_results as cir', 'cir.id', '=', 'latest.id')
       ->leftJoin('checklist_instances as cs', 'cs.id', '=', 'cir.checklist_instance_id')
       ->where('ci.checklist_id', $checklistId)
-      ->orderBy('s.schedule_name')
-      ->orderBy('i.name');
+      ->orderBy('ci.sort_order')
+      ->orderBy('ci.id');
 
     $results = $query->get();
 
@@ -395,5 +397,39 @@ class ChecklistItemsController extends Controller
         'message' => 'Checklist item not found. Please verify the ID.',
       ], 404);
     }
+  }
+
+  public function reorder(Request $request)
+  {
+    $validated = $request->validate([
+      'checklist_id' => ['required', 'integer', Rule::exists('checklists', 'id')->withoutTrashed()],
+      'ids'          => 'required|array|min:1',
+      'ids.*'        => 'integer|distinct',
+    ]);
+
+    $userId = session('emp_data')['emp_id'] ?? null;
+    $ids = array_map('intval', $validated['ids']);
+
+    $existing = ChecklistItem::where('checklist_id', $validated['checklist_id'])
+      ->pluck('id')->map(fn($i) => (int) $i)->all();
+
+    // must be exactly the checklist's current items, otherwise the list is stale
+    if (array_diff($existing, $ids) || array_diff($ids, $existing)) {
+      return response()->json([
+        'status'  => 'error',
+        'message' => 'This checklist changed since you opened it. Refresh and try again.',
+      ], 409);
+    }
+
+    DB::transaction(function () use ($ids, $userId) {
+      foreach ($ids as $position => $id) {
+        ChecklistItem::whereKey($id)->update([
+          'sort_order'  => $position + 1,
+          'modified_by' => $userId,
+        ]);
+      }
+    });
+
+    return response()->json(['status' => 'ok', 'message' => 'Order updated successfully']);
   }
 }

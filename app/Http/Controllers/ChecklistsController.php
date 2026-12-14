@@ -16,9 +16,12 @@ use Illuminate\Support\Facades\DB;
 use App\Repositories\ChecklistsRepository;
 use App\Services\BulkUpserter;
 use App\Services\ChecklistsService;
+use App\Traits\MassDeletesByIds;
 
 class ChecklistsController extends Controller
 {
+  use MassDeletesByIds;
+
   public function viewChecklistItems(Request $request)
   {
     $search = $request->input('search', '');
@@ -81,7 +84,7 @@ class ChecklistsController extends Controller
           'required',
           'string',
           'max:255',
-          Rule::unique('checklists', 'name')->ignore($id),
+          Rule::unique('checklists', 'name')->withoutTrashed()->ignore($id),
         ],
         'description'     => 'nullable|string',
         'instruction'     => 'nullable|string',
@@ -91,6 +94,11 @@ class ChecklistsController extends Controller
         'name.unique' => 'The name provided already exists.',
       ],
     );
+  }
+
+  public function massGenocide(Request $request)
+  {
+    return $this->massDeleteByIds($request, Checklist::class, CacheKeys::checklistsAll());
   }
 
   public function bulkUpdate(Request $request)
@@ -107,8 +115,7 @@ class ChecklistsController extends Controller
       'name' => fn($id) => [
         'required',
         'string',
-        Rule::unique('checklists', 'name')
-          ->ignore(is_numeric($id) ? $id : null),
+        Rule::unique('checklists', 'name')->withoutTrashed()->ignore(is_numeric($id) ? $id : null),
       ],
       'description' => 'nullable',
       'instruction' => 'nullable',

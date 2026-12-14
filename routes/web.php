@@ -127,6 +127,9 @@ Route::middleware([ApiAuthMiddleware::class])
             Route::patch('/bulk-update', [ChecklistItemsController::class, 'bulkUpdate'])
                 ->middleware(ApiPermissionMiddleware::class)
                 ->name('bulkUpdate');
+            Route::patch('/reorder', [ChecklistItemsController::class, 'reorder'])
+                ->middleware(ApiPermissionMiddleware::class)
+                ->name('reorder');
             Route::delete('/bulk-delete', [ChecklistItemsController::class, 'massGenocide'])
                 ->middleware(ApiPermissionMiddleware::class)
                 ->name('massGenocide');
@@ -330,6 +333,9 @@ Route::middleware([ApiAuthMiddleware::class])
             Route::delete('/{id}/delete', [ChecklistsController::class, 'destroy'])
                 ->middleware(ApiPermissionMiddleware::class)
                 ->name('delete');
+            Route::delete('/bulk-delete', [ChecklistsController::class, 'massGenocide'])
+                ->middleware(ApiPermissionMiddleware::class)
+                ->name('massGenocide');
             Route::patch('/{id}/update', [ChecklistsController::class, 'update'])
                 ->middleware(ApiPermissionMiddleware::class)
                 ->name('update');

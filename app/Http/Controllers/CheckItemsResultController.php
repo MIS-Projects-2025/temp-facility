@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use App\Services\OverdueCalculatorService;
 use Illuminate\Validation\ValidationException;
+use Illuminate\Validation\Rule;
 
 class CheckItemsResultController extends Controller
 {
@@ -18,7 +19,7 @@ class CheckItemsResultController extends Controller
   {
     $validated = $request->validate([
       'asset_id'                    => 'required|integer|exists:assets,id',
-      'checklist_id'                => 'required|integer|exists:checklists,id',
+      'checklist_id'                => ['required', 'integer', Rule::exists('checklists', 'id')->withoutTrashed()],
       'notes'                       => 'nullable|string|max:1000',
       'items'                       => 'required|array|min:1',
       'items.*.checklist_item_id'   => 'required|integer|exists:checklist_items,id',

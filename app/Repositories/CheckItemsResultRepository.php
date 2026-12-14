@@ -22,6 +22,8 @@ class CheckItemsResultRepository
       ->join('checklist_items as ci2', 'ci2.id', '=', 'cir2.checklist_item_id')
       ->join('check_items as ct2', 'ct2.id', '=', 'ci2.item_id')
       ->join('checklist_instances as ci', 'ci.id', '=', 'cir2.checklist_instance_id')
+      ->join('checklists as cl2', 'cl2.id', '=', 'ci2.checklist_id')
+      ->whereNull('cl2.deleted_at')
       ->where(fn($q) => $q->whereNotNull('ci.verified_at')->orWhereNotNull('ci.approved_at'))
       // appeal rows describe a past period, they are not the current status
       ->where(fn($q) => $q->whereNull('cir2.period_end')->orWhereColumn('cir2.checked_at', '<=', 'cir2.period_end'))
@@ -116,6 +118,8 @@ class CheckItemsResultRepository
       ->join('check_items as ct', 'ct.id', '=', 'ci.item_id')
       ->join('assets as a', 'a.id', '=', 'cir.asset_id')
       ->join('checklist_instances as cli', 'cli.id', '=', 'cir.checklist_instance_id')
+      ->join('checklists as cl', 'cl.id', '=', 'ci.checklist_id')
+      ->whereNull('cl.deleted_at')
       ->where(fn($q) => $q->whereNotNull('cli.verified_at')->orWhereNotNull('cli.approved_at'))
       ->leftJoin('locations as l', 'l.id', '=', 'a.location_id')
       ->leftJoinSub(

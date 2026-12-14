@@ -38,7 +38,7 @@ class ChecklistInstance extends Model
 
   public function checklist()
   {
-    return $this->belongsTo(Checklist::class, 'checklist_id');
+    return $this->belongsTo(Checklist::class, 'checklist_id')->withTrashed();
   }
 
   public function verifier()

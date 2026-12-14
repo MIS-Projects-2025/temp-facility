@@ -3,9 +3,12 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Checklist extends Model
 {
+  use SoftDeletes;
+
   protected $table = 'checklists';
   public $timestamps = false;
   protected $fillable = [
@@ -23,7 +26,9 @@ class Checklist extends Model
 
   public function checklistItems()
   {
-    return $this->hasMany(ChecklistItem::class, 'checklist_id', 'id');
+    return $this->hasMany(ChecklistItem::class, 'checklist_id', 'id')
+      ->orderBy('sort_order')
+      ->orderBy('id');
   }
 
   public function items()
