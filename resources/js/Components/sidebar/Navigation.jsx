@@ -40,13 +40,13 @@ export default function NavLinks({ isCollapse }) {
 				linkButtonClassName={"btn-outline btn-primary btn hover:bg-secondary"}
 			/>
 
-			<SidebarLink
+			{/* <SidebarLink
 				href={route("perform.restroom-monitoring.index")}
 				label="Monitor Restroom"
 				icon={<FaPlay className="w-full h-full" />}
 				isIconOnly={isCollapse}
 				linkButtonClassName={"btn-outline btn-primary btn hover:bg-secondary"}
-			/>
+			/> */}
 
 			<SidebarLink
 				href={route("dashboard")}
@@ -91,11 +91,11 @@ export default function NavLinks({ isCollapse }) {
 						label: "Chemical SDS",
 						icon: <MdHealthAndSafety className="w-full h-full" />,
 					},
-					{
-						href: route("restroom-monitoring-instances.index"),
-						label: "Restroom Monitoring",
-						icon: <GrRestroom className="w-full h-full" />,
-					},
+					// {
+					// 	href: route("restroom-monitoring-instances.index"),
+					// 	label: "Restroom Monitoring",
+					// 	icon: <GrRestroom className="w-full h-full" />,
+					// },
 				]}
 				isIconOnly={isCollapse}
 			/>

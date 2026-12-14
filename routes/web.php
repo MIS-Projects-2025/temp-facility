@@ -339,8 +339,6 @@ Route::middleware([ApiAuthMiddleware::class])
         });
     });
 
-Route::get("/demo", [DemoController::class, 'index'])->name('demo');
-
 Route::get("/admin", [AdminController::class, 'index'])->name('admin');
 Route::get("/new-admin", [AdminController::class, 'index_addAdmin'])->name('index_addAdmin');
 Route::post("/add-admin", [AdminController::class, 'addAdmin'])->name('addAdmin');
