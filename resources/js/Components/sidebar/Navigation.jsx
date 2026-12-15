@@ -32,13 +32,13 @@ export default function NavLinks({ isCollapse }) {
 				linkButtonClassName={"bg-primary btn text-white hover:bg-secondary"}
 			/>
 
-			<SidebarLink
+			{/* <SidebarLink
 				href={route("perform.sds-monitoring.index")}
 				label="Monitor SDS"
 				icon={<FaPlay className="w-full h-full" />}
 				isIconOnly={isCollapse}
 				linkButtonClassName={"btn-outline btn-primary btn hover:bg-secondary"}
-			/>
+			/> */}
 
 			{/* <SidebarLink
 				href={route("perform.restroom-monitoring.index")}
@@ -84,7 +84,14 @@ export default function NavLinks({ isCollapse }) {
 				isIconOnly={isCollapse}
 			/>
 
-			<Dropdown
+			<SidebarLink
+				href={route("checklist-instance.index")}
+				label="Submitted Checklists"
+				icon={<BiCalendar className="w-full h-full" />}
+				isIconOnly={isCollapse}
+			/>
+
+			{/* <Dropdown
 				label="Submitted Forms List"
 				icon={<FaFileAlt className="w-full h-full" />}
 				links={[
@@ -98,22 +105,23 @@ export default function NavLinks({ isCollapse }) {
 						label: "Chemical SDS",
 						icon: <MdHealthAndSafety className="w-full h-full" />,
 					},
-					// {
-					// 	href: route("restroom-monitoring-instances.index"),
-					// 	label: "Restroom Monitoring",
-					// 	icon: <GrRestroom className="w-full h-full" />,
-					// },
+					{
+						href: route("restroom-monitoring-instances.index"),
+						label: "Restroom Monitoring",
+						icon: <GrRestroom className="w-full h-full" />,
+					},
 				]}
 				isIconOnly={isCollapse}
-			/>
+			/> */}
 
-			<SidebarLink
+			{/* <SidebarLink
 				href={route("utility-trash")}
 				label="Utility Trash"
 				// icon={<LuLayoutDashboard className="w-full h-full" />}
 				icon={<FaTrash className="w-full h-full" />}
 				isIconOnly={isCollapse}
-			/>
+			/> */}
+
 			<Dropdown
 				label="Settings"
 				icon={<IoSettingsOutline className="w-full h-full" />}
@@ -174,7 +182,7 @@ export default function NavLinks({ isCollapse }) {
 				// notification={true}
 			/>
 
-			<Dropdown
+			{/* <Dropdown
 				label="Chemicals"
 				icon={<FaBiohazard className="w-full h-full" />}
 				links={[
@@ -190,8 +198,7 @@ export default function NavLinks({ isCollapse }) {
 					},
 				]}
 				isIconOnly={isCollapse}
-				// notification={true}
-			/>
+			/> */}
 
 			{["superadmin", "admin"].includes(emp_data?.emp_system_role) && (
 				<div>

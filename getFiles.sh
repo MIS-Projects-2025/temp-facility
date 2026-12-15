@@ -114,9 +114,8 @@
     "resources/js/Components/DateRangeFilter.jsx"
     "resources/js/Components/InstanceTable.jsx"
     "resources/js/Components/ReviewModal.jsx"
-    "resources/js/Components/ChecklistInstanceList.jsx"
+    "resources/js/Pages/ChecklistInstanceList.jsx"
     "resources/js/Utils/checklistInstanceHelpers.js"
-
 
     # "resources/js/Components/BulkErrors.jsx"
     # "resources/js/Components/Calendar/Calendar.jsx"
@@ -125,7 +124,7 @@
     # "resources/js/Components/ChangeReviewModal.jsx"
     # "resources/js/Components/Chart/RunningHoursGauge.jsx"
     # "resources/js/Components/Chart/Speedometer.jsx"
-    # "resources/js/Components/ChecklistItemsForm.jsx"
+    "resources/js/Components/ChecklistItemsForm.jsx"
     #"resources/js/Components/ChemicalSDSMonitoringForm.jsx"
     #"resources/js/Components/DeleteModal.jsx"
     # "resources/js/Components/IndeterminateCheckbox.jsx"
@@ -168,7 +167,7 @@
     #"resources/js/Pages/HazardousWasteUpsert.jsx"
 #    "resources/js/Pages/LocationList.jsx"
     #"resources/js/Pages/LocationUpsert.jsx"
-    # "resources/js/Pages/PerformChecklistPage.jsx"
+    "resources/js/Pages/PerformChecklistPage.jsx"
     #"resources/js/Pages/PerformChemicalSDSPage.jsx"
     #"resources/js/Pages/PerformRestroomMonitoringPage.jsx"
     #"resources/js/Pages/PMScheduleCalendar.jsx"

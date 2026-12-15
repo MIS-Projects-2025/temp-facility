@@ -1,37 +1,22 @@
 import ChecklistItemsForm from "@/Components/ChecklistItemsForm";
 import MultiSelectSearchableDropdown from "@/Components/MultiSelectSearchableDropdown";
-import Steps from "@/Components/Steps";
+import PerformChecklistSidebar from "@/Components/PerformChecklistSidebar";
 import { useFetch } from "@/Hooks/useFetch";
-import { useChecklistStore } from "@/Store/checklistStore";
 import { router, usePage } from "@inertiajs/react";
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
 import { AiOutlineExclamationCircle } from "react-icons/ai";
 import { MdDone } from "react-icons/md";
 
-const performChecklistSteps = [
-	"Pick a checklist",
-	"Select an Equipment",
-	"Fill up the items",
-	"Review & Submit",
-];
-
 const assetModalID = "perform-checklist-assets-modal";
-const checklistModalID = "perform-checklist-checklist-modal";
 const maxItem = -1; // all
 
 const PerformChecklistPage = () => {
 	const { checklistsOverview } = usePage().props;
 	const [formVersion, setFormVersion] = useState(0);
 
-	// const { data: checklistsOverview, isLoading, fetchChecklists } = useChecklistStore();
-	console.log("🚀 ~ PerformChecklistPage ~ checklists:", checklistsOverview);
-
 	const {
 		data: assets,
 		isLoading: isLoadingAsset,
-		errorMessage: errorMessageAssets,
-		errorData: errorDataAssets,
-		cancel: cancelAssets,
 		fetch: fetchAssets,
 	} = useFetch(route("api.checklist-assets.due-assets"), {
 		auto: false,
@@ -40,9 +25,6 @@ const PerformChecklistPage = () => {
 	const {
 		data: checklistItems,
 		isLoading: isLoadingChecklistItems,
-		errorMessage: errorMessageChecklistItems,
-		errorData: errorDataChecklistItems,
-		cancel: cancelChecklistItems,
 		fetch: fetchChecklistItems,
 	} = useFetch(route("api.checklist-items.scheduled-check-items"), {
 		auto: false,
@@ -51,39 +33,54 @@ const PerformChecklistPage = () => {
 	const {
 		data: overdueChecklistItems,
 		isLoading: isLoadingOverdueChecklistItems,
-		errorMessage: errorMessageOverdueChecklistItems,
-		errorData: errorDataOverdueChecklistItems,
-		cancel: cancelOverdueChecklistItems,
 		fetch: fetchOverdueChecklistItems,
 	} = useFetch(route("api.checklist-items.overdue"), {
 		auto: false,
 	});
 
 	const [assetSearchInput, setAssetSearchInput] = useState("");
-
-	const [currentStep, setCurrentStep] = React.useState(0);
-	const [selectedChecklist, setSelectedChecklist] = React.useState(null);
+	const [selectedChecklistId, setSelectedChecklistId] = useState(null);
 	const [assetDropdownTrigger, setAssetDropdownTrigger] = useState(0);
 	const [selectedAssets, setSelectedAssets] = React.useState([]);
 	const [isFormFilled, setIsFormFilled] = React.useState(false);
 
-	useEffect(() => {
-		if (selectedChecklist) setCurrentStep(1);
-		if (selectedChecklist && selectedAssets?.length > 0) setCurrentStep(2);
-		if (isFormFilled) setCurrentStep(3);
-	}, [selectedChecklist, selectedAssets, isFormFilled]);
+	// Read the checklist from the fresh Inertia props so the counts and details stay
+	// current after router.reload({ only: ["checklistsOverview"] }).
+	const checklists = checklistsOverview?.checklistArray ?? [];
+	const selectedChecklist =
+		checklists.find((c) => c.id === selectedChecklistId) ?? null;
+
+	const handleSelectChecklist = (checklist) => {
+		if (checklist.id === selectedChecklistId) return;
+
+		if (
+			isFormFilled &&
+			!window.confirm(
+				"You have unsaved answers. Switching checklists will discard them. Continue?",
+			)
+		) {
+			return;
+		}
+
+		setSelectedChecklistId(checklist.id);
+		setIsFormFilled(false);
+		setAssetDropdownTrigger((prev) => prev + 1);
+		setSelectedAssets([]);
+		setAssetSearchInput("");
+		fetchAssets({ search: "", checklistId: checklist.id, perPage: maxItem });
+	};
 
 	const handleAssetsChange = (asset) => {
 		setSelectedAssets(asset);
 	};
 
-	useEffect(() => {
+	React.useEffect(() => {
 		const assetId = selectedAssets[0]?.id;
 		const checklistId = selectedChecklist?.id;
 		if (!assetId || !checklistId) return;
 		fetchChecklistItems({ assetId, checklistId });
 		fetchOverdueChecklistItems({ assetId, checklistId });
-	}, [selectedAssets, selectedChecklist?.id]);
+	}, [selectedAssets, selectedChecklistId]);
 
 	const onSubmit = () => {
 		const assetId = selectedAssets[0]?.id;
@@ -96,53 +93,6 @@ const PerformChecklistPage = () => {
 	};
 
 	const isFormLoading = isLoadingChecklistItems || isLoadingOverdueChecklistItems;
-
-	const customChecklistListStyle = (option) => {
-		const { value, label } = option || {};
-		const {
-			total_assets_count,
-			total_assets_with_done,
-			total_assets_with_due,
-		} = option?.original || {};
-
-		return (
-			<div className="relative flex overflow-hidden text-ellipsis justify-between text-sm">
-				<div className="">
-					{value}
-					<span className="opacity-60">{label ? `@${label}` : ""}</span>
-				</div>
-				<div className="text-sm absolute right-0">
-					{(total_assets_with_due > 0 || total_assets_with_done > 0) && (
-						<div className="flex gap-2">
-							{total_assets_with_due > 0 && (
-								<div className="flex items-center gap-1">
-									<span className="text-base-content">
-										{total_assets_with_due}
-									</span>
-									<span className="text-yellow-600">
-										<AiOutlineExclamationCircle />
-									</span>
-								</div>
-							)}
-							{total_assets_with_done > 0 && (
-								<div className="flex items-center gap-1">
-									<span className="text-base-content">
-										{total_assets_with_done}
-									</span>
-									<span className="text-green-600">
-										<MdDone />
-									</span>
-								</div>
-							)}
-						</div>
-					)}
-					{total_assets_count === 0 && (
-						<div className="text-xs opacity-50 z-50">No asset</div>
-					)}
-				</div>
-			</div>
-		);
-	};
 
 	const customAssetListStyle = (option) => {
 		return (
@@ -186,136 +136,108 @@ const PerformChecklistPage = () => {
 	};
 
 	return (
-		<div className="flex md:flex-row flex-col gap-2 relative">
-			<div className="h-20 md:h-50 w-50 sticky top-0">
-				{/* <Steps
-					steps={performChecklistSteps}
-					currentStep={currentStep}
-					stepsClassName={"w-full md:steps-vertical z-0"}
-				/> */}
-				<div className="flex flex-col">
-					<MultiSelectSearchableDropdown
-						modalId={checklistModalID}
-						options={
-							checklistsOverview?.checklistArray?.map((checklist) => ({
-								value: checklist.name,
-								label: checklist.form_control_no,
-								original: checklist,
-							})) || []
-						}
-						onChange={(value) => {
-							setSelectedChecklist(value[0]);
-							setAssetDropdownTrigger((prev) => prev + 1);
-							setSelectedAssets([]);
-							setAssetSearchInput("");
-							fetchAssets({
-								search: assetSearchInput,
-								checklistId: value[0]?.id,
-								perPage: maxItem,
-							});
-						}}
-						returnKey="original"
-						defaultSelectedOptions={
-							selectedChecklist?.name ? [selectedChecklist.name] : []
-						}
-						controlledSelectedOptions={
-							selectedChecklist?.name ? [selectedChecklist.name] : []
-						}
-						customButtonLabel={({ selectedOptions }) => {
-							return (
-								<div>
-									{selectedOptions?.length > 0 ? (
-										<div className="flex items-center justify-between w-full">
-											<h1 className="flex flex-col items-center w-full text-lg">
-												<span className="text-sm font-normal text-base-content">
-													Performing
-												</span>
-												<span className="text-sm text-center">
-													{selectedOptions[0]}
-												</span>
-											</h1>
-										</div>
-									) : (
-										"Select a checklist to perform"
-									)}
-								</div>
-							);
-						}}
-						isOpen={true}
-						disableSelectedContainer
-						disableClearSelection
-						disableTooltip
-						itemName="Checklist List"
-						prompt="Select Checklist"
-						contentClassName="h-120 w-100"
-						buttonSelectorClassName="min-h-8 w-full h-auto btn-soft btn-primary text-left"
-						singleSelect
-					>
-						{customChecklistListStyle}
-					</MultiSelectSearchableDropdown>
+		<div className="flex flex-col gap-3 lg:flex-row">
+			<PerformChecklistSidebar
+				checklists={checklists}
+				selectedId={selectedChecklistId}
+				onSelect={handleSelectChecklist}
+			/>
 
-					<MultiSelectSearchableDropdown
-						key={selectedChecklist?.id ?? "no-checklist"}
-						modalId={assetModalID}
-						options={
-							assets?.assets?.map((item) => ({
-								value: String(item.code),
-								label: item?.location?.location_name,
-								totalCheckItems: item?.total_items,
-								dueCheckItems: item?.due_items,
-								doneCheckItems: item?.done_items,
-								original: item,
-							})) || []
-						}
-						onChange={(value) => {
-							handleAssetsChange(value);
-						}}
-						isOpen={selectedChecklist !== null}
-						openTrigger={assetDropdownTrigger}
-						itemName="Asset List"
-						isLoading={isLoadingAsset}
-						singleSelect
-						disableTooltip
-						disableSelectedContainer
-						customButtonLabel={({ selectedOptions }) => {
-							return (
-								<div>
-									{selectedOptions?.length > 0 ? (
-										<div className="flex items-left justify-between w-full">
-											<h1 className="flex flex-col items-center w-full text-lg">
-												<span className="text-sm font-normal text-base-content">
-													on equipment
-												</span>
-												<span className="text-sm text-center">
-													{selectedOptions[0]}
-												</span>
-											</h1>
-										</div>
-									) : (
-										"Pick an Asset on this checklist"
+			<div className="flex min-w-0 grow flex-col bg-base-100 p-4 shadow-2xl lg:h-[calc(100vh-7rem)]">
+				<div className="flex shrink-0 flex-wrap items-end justify-between gap-3">
+					<div className="min-w-0">
+						{selectedChecklist ? (
+							<>
+								<div className="text-xs opacity-60">Performing</div>
+								<h1 className="truncate text-lg font-semibold">
+									{selectedChecklist.name}
+									{selectedChecklist.form_control_no && (
+										<span className="ml-2 text-xs font-normal opacity-70">
+											{selectedChecklist.form_control_no}
+										</span>
 									)}
-								</div>
-							);
-						}}
-						prompt="Select Asset"
-						buttonSelectorClassName={
-							"w-full min-h-8 h-auto btn-soft btn-primary text-left"
-						}
-						contentClassName={"h-120"}
-						defaultSelectedOptions={
-							selectedAssets?.name ? [selectedAssets.name] : []
-						}
-						returnKey={"original"}
-					>
-						{customAssetListStyle}
-					</MultiSelectSearchableDropdown>
+								</h1>
+							</>
+						) : (
+							<h1 className="text-lg font-semibold">Perform Checklist</h1>
+						)}
+					</div>
+
+					<div className="w-full sm:w-72">
+						<MultiSelectSearchableDropdown
+							key={selectedChecklist?.id ?? "no-checklist"}
+							modalId={assetModalID}
+							options={
+								assets?.assets?.map((item) => ({
+									value: String(item.code),
+									label: item?.location?.location_name,
+									totalCheckItems: item?.total_items,
+									dueCheckItems: item?.due_items,
+									doneCheckItems: item?.done_items,
+									original: item,
+								})) || []
+							}
+							onChange={(value) => {
+								handleAssetsChange(value);
+							}}
+							isOpen={selectedChecklist !== null}
+							openTrigger={assetDropdownTrigger}
+							itemName="Asset List"
+							isLoading={isLoadingAsset}
+							singleSelect
+							disableTooltip
+							disableSelectedContainer
+							customButtonLabel={({ selectedOptions }) => {
+								return (
+									<div>
+										{selectedOptions?.length > 0 ? (
+											<div className="flex items-left justify-between w-full">
+												<h2 className="flex flex-col items-center w-full text-lg">
+													<span className="text-sm font-normal text-base-content">
+														on equipment
+													</span>
+													<span className="text-sm text-center">
+														{selectedOptions[0]}
+													</span>
+												</h2>
+											</div>
+										) : (
+											"Pick an Asset on this checklist"
+										)}
+									</div>
+								);
+							}}
+							prompt="Select Asset"
+							buttonSelectorClassName={
+								"w-full min-h-8 h-auto btn-soft btn-primary text-left"
+							}
+							contentClassName={"h-120"}
+							defaultSelectedOptions={
+								selectedAssets?.name ? [selectedAssets.name] : []
+							}
+							returnKey={"original"}
+						>
+							{customAssetListStyle}
+						</MultiSelectSearchableDropdown>
+					</div>
 				</div>
-			</div>
 
-			<div className="flex-1 flex flex-col h-[calc(100vh-7rem)] bg-base-100 p-4 shadow-2xl">
-				{selectedChecklist && selectedAssets?.length > 0 &&
+				{!selectedChecklist && (
+					<p className="py-10 text-center text-sm opacity-60">
+						Pick a checklist from the list to get started.
+					</p>
+				)}
+
+				{selectedChecklist && selectedAssets?.length === 0 && (
+					<p className="py-10 text-center text-sm opacity-60">
+						Pick an asset to see the items to check.
+					</p>
+				)}
+
+				{selectedChecklist &&
+					selectedAssets?.length > 0 &&
 					(isFormLoading ? (
-						<div className="w-full h-100 skeleton flex justify-center items-center">
+						<div className="skeleton mt-2 flex h-100 w-full items-center justify-center">
 							<span className="loading loading-spinner"></span>
 						</div>
 					) : (
@@ -330,8 +252,7 @@ const PerformChecklistPage = () => {
 								onSubmit={onSubmit}
 							/>
 						)
-					)
-				)}
+					))}
 			</div>
 		</div>
 	);
