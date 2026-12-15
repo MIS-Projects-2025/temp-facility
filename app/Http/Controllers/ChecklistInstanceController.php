@@ -3,67 +3,228 @@
 namespace App\Http\Controllers;
 
 use App\Models\Checklist;
-use App\Traits\ParseRequestTrait;
-use Illuminate\Http\Request;
-use Inertia\Inertia;
-use Carbon\Carbon;
-use App\Traits\MassDeletesByIds;
-use Illuminate\Support\Facades\Log;
 use App\Models\ChecklistInstance;
+use App\Services\ChecklistCoverageService;
+use App\Traits\MassDeletesByIds;
+use App\Traits\ParseRequestTrait;
+use Carbon\Carbon;
+use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Inertia\Inertia;
 
 class ChecklistInstanceController extends Controller
 {
   use MassDeletesByIds;
   use ParseRequestTrait;
 
-  public function index(Request $request)
+  private const STATUSES = ['unverified', 'verified', 'all'];
+
+  public function index(Request $request, ChecklistCoverageService $coverage)
   {
-    $verified = $request->boolean('verified');
+    $f = $this->readFilters($request);
+    $perPage = max(10, min(100, $request->integer('perPage', 30)));
 
-    $startInput = $request->input('createdAtStart') ?: $request->input('created_at_start');
-    $endInput   = $request->input('createdAtEnd')   ?: $request->input('created_at_end');
-    $start = $startInput ? Carbon::parse($startInput) : null;
-    $end   = $endInput   ? Carbon::parse($endInput)   : null;
+    // Sidebar: one row per checklist with its counts under the current date/search filters.
+    $counts = $this->checklistCounts($f);
+    $checklists = Checklist::withTrashed()
+      ->orderBy('name')
+      ->get(['id', 'name', 'form_control_no', 'is_hidden', 'deleted_at'])
+      ->map(function ($c) use ($counts) {
+        $row = $counts->get($c->id);
+        $total = (int) ($row->total ?? 0);
+        $resolved = (int) ($row->resolved ?? 0);
 
-    $raw = $request->input('checklistIds');
-    $checklistIDs = collect(is_array($raw) ? $raw : explode(',', (string) $raw))
-      ->filter(fn($v) => $v !== '' && $v !== null)
-      ->map(fn($v) => (int) $v)->unique()->values()->all();
+        return [
+          'id'              => $c->id,
+          'name'            => $c->name,
+          'form_control_no' => $c->form_control_no,
+          'is_hidden'       => (bool) $c->is_hidden,
+          'archived'        => $c->deleted_at !== null,
+          'total'           => $total,
+          'resolved'        => $resolved,
+          'pending'         => $total - $resolved,
+        ];
+      })
+      ->filter(fn($c) => !$c['archived'] || $c['total'] > 0 || $c['id'] === $f['checklistId'])
+      ->values();
 
-    $perPage = $request->integer('perPage', 30);
+    $instances = null;
+    if ($f['view'] === 'list') {
+      $query = ChecklistInstance::with([
+        'results.asset:id,code',
+        'results.item.item',
+        'checklist',
+        'verifier:EMPLOYID,FIRSTNAME,LASTNAME,JOB_TITLE',
+        'creator:EMPLOYID,FIRSTNAME,LASTNAME,JOB_TITLE',
+        'approver:EMPLOYID,FIRSTNAME,LASTNAME,JOB_TITLE',
+        'allApprovers.employee:EMPLOYID,FIRSTNAME,LASTNAME,JOB_TITLE',
+      ])->withCount('lateResults');
 
-    $query = ChecklistInstance::with([
-      'results.asset.location',
-      'results.item.item',
-      'checklist',
-      'verifier:EMPLOYID,FIRSTNAME,LASTNAME,JOB_TITLE',
-      'creator:EMPLOYID,FIRSTNAME,LASTNAME,JOB_TITLE',
-      'approver:EMPLOYID,FIRSTNAME,LASTNAME,JOB_TITLE',
-      'allApprovers.employee:EMPLOYID,FIRSTNAME,LASTNAME,JOB_TITLE',
-    ])->withCount('lateResults');
+      $this->applyStatus($query, $f['status']);
+      $this->applyScope($query, $f);
+      if ($f['checklistId']) {
+        $query->where('checklist_id', $f['checklistId']);
+      }
 
-    // Resolved = punctual+verified OR late+approved. Must be wrapped in its own
-    // group, otherwise the OR leaks and the filters below only hit one branch.
-    $query->where(function ($q) use ($verified) {
-      $q->where(function ($q) use ($verified) {
+      $instances = $query->orderByDesc('created_at')->orderByDesc('id')->paginate($perPage)->withQueryString();
+
+      $coverage->annotateInstances($instances->getCollection());
+      $this->attachApprovalState($instances);
+    }
+
+    $history = null;
+    if ($f['view'] === 'history' && $f['checklistId']) {
+      $history = $coverage->history($f['checklistId'], $f['group'], $f['from'], $f['to'], $f['search'] ?: null);
+    }
+
+    $payload = [
+      'checklistInstance' => $instances,
+      'history'           => $history,
+      'checklists'        => $checklists,
+      'filters'           => [
+        'view'        => $f['view'],
+        'status'      => $f['status'],
+        'checklistId' => $f['checklistId'],
+        'dateFrom'    => $f['from']?->toDateString(),
+        'dateTo'      => $f['to']?->toDateString(),
+        'search'      => $f['search'] !== '' ? $f['search'] : null,
+        'period'      => $f['period'],
+        'group'       => $f['group'],
+        'page'        => $instances ? $instances->currentPage() : 1,
+      ],
+      'perPage'           => $perPage,
+      'totalEntries'      => ChecklistInstance::count(),
+    ];
+
+    return $request->wantsJson()
+      ? response()->json($payload)
+      : Inertia::render('ChecklistInstanceList', $payload);
+  }
+
+  // ---------------------------------------------------------------------------------
+  // Filters
+  // ---------------------------------------------------------------------------------
+
+  private function readFilters(Request $request): array
+  {
+    $status = $request->input('status');
+    if (!in_array($status, self::STATUSES, true)) {
+      // old links used ?verified=1
+      $status = $request->has('verified') && $request->boolean('verified') ? 'verified' : 'unverified';
+    }
+
+    $checklistId = $request->integer('checklistId') ?: null;
+    if (!$checklistId) {
+      $raw = $request->input('checklistIds');
+      $legacy = collect(is_array($raw) ? $raw : explode(',', (string) $raw))
+        ->filter(fn($v) => $v !== '' && $v !== null)
+        ->map(fn($v) => (int) $v)
+        ->first();
+      $checklistId = $legacy ?: null;
+    }
+
+    $group = $request->input('group');
+    if (!is_string($group) || !preg_match('/^(s\d+|none)$/', $group)) {
+      $group = null;
+    }
+
+    return [
+      'view'        => $request->input('view') === 'history' ? 'history' : 'list',
+      'status'      => $status,
+      'checklistId' => $checklistId,
+      'from'        => $this->parseBoundary($request->input('dateFrom') ?: $request->input('createdAtStart') ?: $request->input('created_at_start'), false),
+      'to'          => $this->parseBoundary($request->input('dateTo') ?: $request->input('createdAtEnd') ?: $request->input('created_at_end'), true),
+      'search'      => trim((string) $request->input('search', '')),
+      'period'      => $request->integer('period') ?: null,
+      'group'       => $group,
+    ];
+  }
+
+  /** "2026-12-15" means the whole day; anything with a time is used as-is. */
+  private function parseBoundary($input, bool $endOfDay): ?Carbon
+  {
+    if (!$input) {
+      return null;
+    }
+
+    try {
+      $date = Carbon::parse((string) $input);
+    } catch (\Throwable $e) {
+      return null;
+    }
+
+    if (preg_match('/^\d{4}-\d{2}-\d{2}$/', trim((string) $input))) {
+      return $endOfDay ? $date->endOfDay() : $date->startOfDay();
+    }
+
+    return $date;
+  }
+
+  /** Date range, asset-code search and "submissions for this period" (history drill-down). */
+  private function applyScope($query, array $f)
+  {
+    return $query
+      ->when($f['from'], fn($q, $from) => $q->where('created_at', '>=', $from))
+      ->when($f['to'], fn($q, $to) => $q->where('created_at', '<=', $to))
+      ->when($f['search'] !== '', function ($q) use ($f) {
+        $q->whereIn('checklist_instances.id', function ($sub) use ($f) {
+          $sub->select('r.checklist_instance_id')
+            ->from('checklist_item_results as r')
+            ->join('assets as a', 'a.id', '=', 'r.asset_id')
+            ->where('a.code', 'like', '%' . $f['search'] . '%');
+        });
+      })
+      ->when($f['period'], function ($q, $period) {
+        $start = Carbon::createFromTimestampUTC($period)->format('Y-m-d H:i:s');
+        $q->whereIn('checklist_instances.id', function ($sub) use ($start) {
+          $sub->select('checklist_instance_id')
+            ->from('checklist_item_results')
+            ->where('period_start', $start);
+        });
+      });
+  }
+
+  /**
+   * Resolved = punctual+verified OR late+approved. Wrapped in its own group so the OR
+   * can't leak into the other filters.
+   */
+  private function applyStatus($query, string $status)
+  {
+    if ($status === 'all') {
+      return $query;
+    }
+
+    $resolved = $status === 'verified';
+
+    return $query->where(function ($q) use ($resolved) {
+      $q->where(function ($q) use ($resolved) {
         $q->where(fn($q) => $q->where('submission_type', '!=', 'late')->orWhereNull('submission_type'))
-          ->when($verified, fn($q) => $q->whereNotNull('verified_at'), fn($q) => $q->whereNull('verified_at'));
-      })->orWhere(function ($q) use ($verified) {
+          ->when($resolved, fn($q) => $q->whereNotNull('verified_at'), fn($q) => $q->whereNull('verified_at'));
+      })->orWhere(function ($q) use ($resolved) {
         $q->where('submission_type', 'late')
-          ->when($verified, fn($q) => $q->whereNotNull('approved_at'), fn($q) => $q->whereNull('approved_at'));
+          ->when($resolved, fn($q) => $q->whereNotNull('approved_at'), fn($q) => $q->whereNull('approved_at'));
       });
     });
+  }
 
-    if ($start && $end) {
-      $query->whereBetween('created_at', [$start, $end]);
-    }
-    if ($checklistIDs) {
-      $query->whereIn('checklist_id', $checklistIDs);
-    }
+  private function checklistCounts(array $f): Collection
+  {
+    $resolvedSql = "CASE WHEN (submission_type = 'late' AND approved_at IS NOT NULL)
+      OR (COALESCE(submission_type, 'punctual') <> 'late' AND verified_at IS NOT NULL) THEN 1 ELSE 0 END";
 
-    $instances = $query->orderByDesc('created_at')->paginate($perPage);
+    $query = DB::table('checklist_instances')
+      ->selectRaw("checklist_id, COUNT(*) AS total, SUM({$resolvedSql}) AS resolved")
+      ->groupBy('checklist_id');
 
+    $this->applyScope($query, $f);
+
+    return $query->get()->keyBy('checklist_id');
+  }
+
+  /** Who can approve this instance right now, and why not. */
+  private function attachApprovalState($instances): void
+  {
     $instanceIds = $instances->pluck('id');
     $userId = session('emp_data')['emp_id'] ?? null;
 
@@ -91,22 +252,11 @@ class ChecklistInstanceController extends Controller
       }
       return $instance;
     });
-
-    $payload = [
-      'checklistInstance' => $instances,
-      'verified'          => $verified,
-      'createdAtStart'    => $start,
-      'createdAtEnd'      => $end,
-      'checklistIds'      => $checklistIDs,
-      'checklists'        => Checklist::all(),
-      'perPage'           => $perPage,
-      'totalEntries'      => ChecklistInstance::count(),
-    ];
-
-    return $request->wantsJson()
-      ? response()->json($payload)
-      : Inertia::render('ChecklistInstanceList', $payload);
   }
+
+  // ---------------------------------------------------------------------------------
+  // Actions (unchanged)
+  // ---------------------------------------------------------------------------------
 
   public function verify(Request $request)
   {
