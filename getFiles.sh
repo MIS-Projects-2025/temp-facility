@@ -13,7 +13,7 @@
     # "app/Exceptions/InvalidDateRangeException.php"
     # "app/Http/Controllers/AssetHealthBoardController.php"
     # "app/Http/Controllers/AssetPmSchedulesController.php"
-    "app/Http/Controllers/AssetsController.php"
+    # "app/Http/Controllers/AssetsController.php"
     # "app/Http/Controllers/AuthenticationController.php"
     "app/Http/Controllers/CheckItemsController.php"
     "app/Http/Controllers/CheckItemsResultController.php"

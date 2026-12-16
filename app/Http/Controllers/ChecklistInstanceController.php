@@ -12,6 +12,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
+use Illuminate\Validation\Rule;
 
 class ChecklistInstanceController extends Controller
 {
@@ -252,6 +253,129 @@ class ChecklistInstanceController extends Controller
       }
       return $instance;
     });
+  }
+
+  private const EXPORT_PAGE_SIZE = 500;
+  private const EXPORT_MAX_INSTANCES = 10000;
+
+  // ---------------------------------------------------------------------------------
+  // Excel export (client builds the workbook; this serves it in pages)
+  // ---------------------------------------------------------------------------------
+
+  public function export(Request $request)
+  {
+    $request->validate([
+      'dateFrom'    => ['required', 'date_format:Y-m-d'],
+      'dateTo'      => ['required', 'date_format:Y-m-d', 'after_or_equal:dateFrom'],
+      'checklistId' => ['nullable', 'integer'],
+      'status'      => ['nullable', Rule::in(self::STATUSES)],
+      'search'      => ['nullable', 'string', 'max:100'],
+      'page'        => ['nullable', 'integer', 'min:1'],
+    ]);
+
+    // an export defaults to everything, unlike the list which defaults to "unverified"
+    $request->merge(['status' => $request->input('status') ?: 'all']);
+
+    $f = $this->readFilters($request);
+    $f['period'] = null; // history drill-down is not part of an export
+
+    // same filters as the list view, so "what you see is what you download"
+    $base = ChecklistInstance::query();
+    $this->applyStatus($base, $f['status']);
+    $this->applyScope($base, $f);
+    if ($f['checklistId']) {
+      $base->where('checklist_id', $f['checklistId']);
+    }
+
+    $total = (clone $base)->count();
+    if ($total > self::EXPORT_MAX_INSTANCES) {
+      return response()->json([
+        'status'  => 'error',
+        'message' => "That range has {$total} submissions (limit " . self::EXPORT_MAX_INSTANCES . '). Pick a shorter range or a single checklist.',
+      ], 422);
+    }
+
+    $page = $base
+      ->with([
+        'checklist:id,name,form_control_no',
+        'creator:EMPLOYID,FIRSTNAME,LASTNAME',
+        'verifier:EMPLOYID,FIRSTNAME,LASTNAME',
+        'approver:EMPLOYID,FIRSTNAME,LASTNAME',
+        'results.asset.location',
+        'results.item.item',
+        'results.item.entitySchedule.schedule',
+        'results.checkedBy:EMPLOYID,FIRSTNAME,LASTNAME',
+      ])
+      ->orderBy('created_at')
+      ->orderBy('id')
+      ->paginate(self::EXPORT_PAGE_SIZE);
+
+    return response()->json([
+      'instances' => $page->getCollection()->map(fn($i) => $this->exportRow($i))->values(),
+      'meta'      => [
+        'page'     => $page->currentPage(),
+        'lastPage' => $page->lastPage(),
+        'total'    => $page->total(),
+      ],
+    ]);
+  }
+
+  private function exportRow(ChecklistInstance $i): array
+  {
+    $late   = $i->submission_type === 'late';
+    $person = function ($e) {
+      if (!$e) return null;
+      return trim(($e->FIRSTNAME ?? '') . ' ' . ($e->LASTNAME ?? '')) ?: null;
+    };
+
+    $resolvedAt = $late ? $i->approved_at : $i->verified_at;
+    $resolver   = $late ? $i->approver : $i->verifier;
+    $resolverId = $late ? $i->approved_by : $i->verified_by;
+
+    $review = $resolvedAt
+      ? ($late ? 'Approved' : 'Verified')
+      : ($late ? 'Waiting for approval' : 'Waiting for verification');
+
+    $results = $i->results
+      ->sortBy(fn($r) => sprintf('%s|%08d|%08d', $r->asset?->code, $r->item?->sort_order ?? 0, $r->id))
+      ->values()
+      ->map(function ($r) use ($i, $person) {
+        // same raw string comparison the SQL (lateResults / history grid) uses
+        $rawChecked = $r->getRawOriginal('checked_at') ?? $i->getRawOriginal('created_at');
+        $rawEnd     = $r->getRawOriginal('period_end');
+
+        return [
+          'asset'        => $r->asset?->code,
+          'location'     => $r->asset?->location?->location_name,
+          'schedule'     => $r->item?->entitySchedule?->schedule?->schedule_name ?? 'No schedule',
+          'item'         => $r->item?->item?->name,
+          'criteria'     => $r->item?->criteria,
+          'input_type'   => $r->item?->input_type,
+          'status'       => $r->item_status,
+          'remarks'      => $r->remarks,
+          'period_start' => $r->period_start?->toIso8601String(),
+          'period_end'   => $r->period_end?->toIso8601String(),
+          'checked_at'   => ($r->checked_at ?? $i->created_at)?->toIso8601String(),
+          'checked_by'   => $person($r->checkedBy) ?? $r->checked_by,
+          'is_late'      => $rawEnd !== null && $rawChecked > $rawEnd,
+        ];
+      });
+
+    return [
+      'id'              => $i->id,
+      'checklist'       => $i->checklist?->name,
+      'form_control_no' => $i->checklist?->form_control_no,
+      'submission_type' => $late ? 'Late' : 'Punctual',
+      'created_at'      => $i->created_at?->toIso8601String(),
+      'created_by'      => $person($i->creator) ?? $i->created_by,
+      'notes'           => $i->notes,
+      'review_status'   => $review,
+      'reviewed_by'     => $resolvedAt ? ($person($resolver) ?? $resolverId) : null,
+      'reviewed_at'     => $resolvedAt?->toIso8601String(),
+      'assets'          => $results->pluck('asset')->filter()->unique()->values()->all(),
+      'late_items'      => $results->where('is_late', true)->count(),
+      'results'         => $results->all(),
+    ];
   }
 
   // ---------------------------------------------------------------------------------

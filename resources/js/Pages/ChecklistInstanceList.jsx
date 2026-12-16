@@ -6,6 +6,7 @@ import InstanceTable from "@/Components/InstanceTable";
 import ReviewModal from "@/Components/ReviewModal";
 import Pagination from "@/Components/Pagination";
 import { useMutation } from "@/Hooks/useMutation";
+import ExportHistoryButton from "@/Components/ExportHistoryButton";
 import {
 	canBulkVerify,
 	formatPeriodStart,
@@ -202,7 +203,10 @@ function ChecklistInstanceList() {
 
 	return (
 		<div>
-			<h1 className="text-lg font-semibold">Performed Checklists</h1>
+			<div className="flex items-center justify-between gap-2">
+				<h1 className="text-lg font-semibold">Performed Checklists</h1>
+				<ExportHistoryButton checklists={checklists} filters={filters} />
+			</div>
 
 			<div className="mt-2 flex flex-col gap-3 lg:flex-row">
 				<ChecklistSidebar

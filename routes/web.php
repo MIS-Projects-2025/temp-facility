@@ -238,6 +238,8 @@ Route::middleware([ApiAuthMiddleware::class])
             Route::patch('/{id}/approve', [ChecklistInstanceController::class, 'approve'])
                 ->middleware(ApiPermissionMiddleware::class)
                 ->name('approve');
+            Route::get('/export', [ChecklistInstanceController::class, 'export'])
+                ->name('export');
         });
 
         Route::prefix('restroom-monitoring-instance')->name('restroom-monitoring-instance.')->group(function () {
